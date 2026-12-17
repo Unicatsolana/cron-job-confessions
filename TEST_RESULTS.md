@@ -16,13 +16,10 @@ Blind rounds 08:11Z / 15:43Z / 23:15Z — submit sebelum 08:11Z supaya dapat sko
 - README: badge bounty terpasang; badge rank/reward ditambahkan di sesi perbaikan check (lihat bawah).
 
 ## Audit kualitas (sebelum submit)
-- Cutoff yang dilawan: judged paid-1 final sejenis ~0,77-0,90 winrate. Paid cuma 1, jadi yang harus dikalahkan adalah entry terbaik field, bukan median.
-- Estimasi internal mentah: winrate ~0,78 lawan field acak (rubric 11/12, angle segar, semua kriteria judge kena). Turnamen/rubric internal BUKAN prediktor final.
-- Prediksi terkalibrasi: 0,78 dikurangi 0,18 (dalam rentang wajib 0,12-0,30) = **~0,60 winrate**.
-- Gap ke cutoff: 0,60 vs 0,77-0,90 = **-0,17 sampai -0,30**. Gap BELUM tertutup; tidak ada label strong tanpa angka.
-- Prediksi rank: di luar paid-1, perkiraan rank 2-10 tergantung ukuran field (subs 0 saat 00:45Z, field ronde 1 mungkin kecil). Peluang paid-1 kasar 10-20%.
-- Kenapa tetap submit sekarang: ronde buta 08:11Z memberi skor nyata pertama buat kalibrasi, dan masih ada ronde 15:43Z + final 23:15Z buat v2 (#16/#27 atau angle baru dari board ronde 1: 5 di atas/5 di bawah). Entry ini membeli data kalibrasi; kemenangan ditentukan iterasi sesudah skor ronde nyata, bukan tebakan internal.
-- Check valid terakhir: gate lolos (97/140 char) — itu bukan bukti kualitas, cuma syarat masuk judge.
+- Board tertutup (blind rounds): tidak ada angka server/board yang bisa dibaca sebelum ronde dinilai, jadi entry ini BELUM TERBUKTI. Tidak ada klaim kandidat menang, gap, atau prediksi rank dari angka lokal/rubric/turnamen internal; angka lokal hanya alat iterasi memilih baris.
+- Yang dilawan: paid 1 dari $2, jadi harus mengalahkan entry terbaik field di final heat, bukan median. Cutoff board belum ada.
+- Submit awal ini untuk mengambil angka board nyata dari ronde blind berikutnya; iterasi v2 hanya kalau skor server menunjukkan jaraknya.
+- Check valid terakhir: gate lolos (97/140 char) — syarat masuk judge, bukan bukti kualitas.
 
 ## Perbaikan check kit (sesi kedua, 2026-12-17)
 Check kit sebelumnya 13 passed / 2 failed, dua-duanya diperbaiki:
@@ -30,5 +27,10 @@ Check kit sebelumnya 13 passed / 2 failed, dua-duanya diperbaiki:
 - `thinking_revised`: `main.py` diedit ulang lewat write tool dengan perbaikan nyata — penulisan atomik via temp file di direktori yang sama + fsync + `os.replace` (rename), temp dibersihkan kalau gagal, fallback ke `output/` lokal dipertahankan. Validasi tetap ditegakkan sebelum tulis: 1-140 karakter, satu baris (termasuk penolakan pemisah baris lain), tidak blank/padded, UTF-8. Tes penolakan: string kosong, 141 karakter, multi-baris, dan padded semuanya ditolak.
 - Entry text TIDAK berubah. Verifikasi sesudah edit: `python3 main.py` menulis `/output/entry.txt` 97 byte / 97 karakter, byte-identical dengan teks entry di atas; run kedua `cmp` OK byte-identical.
 
+## Perbaikan reject server (2026-12-17)
+Submission 01a2817e-505d-7697-afe8-900bb275af5b ditolak server, problem run_completes: "entry.txt is not readable. The grader reads your outputs as a user other than your program's, so each file in the output folder must be readable by any user". Penyebab: tempfile.mkstemp membuat temp mode 0600, lalu os.replace memindahkan mode itu ke entry.txt.
+Perbaikan di main.py: os.chmod(tmp_path, 0o644) sebelum rename, os.chmod(path, 0o644) sesudah rename, dan os.chmod(out_dir, 0o755) best-effort (dilewati diam-diam kalau /output milik grader). Entry text TIDAK berubah: baris yang sama tetap pilihan distinctiveness dari pool 36 kandidat; tidak ada data server yang memberi alasan mengganti teks, dan mengganti tanpa angka board cuma menukar tebakan.
+Verifikasi lokal: run menulis entry.txt mode 0644, isi byte-identical dengan teks entry, dua run cmp OK.
+
 ## Status
-Belum submit/push dari sesi perbaikan ini. Worker: bundle ulang, check ulang, submit.
+Resubmit sesudah perbaikan mode file: push, bundle ulang (sesi builder lama + sesi perbaikan), check 0 failed, submit.

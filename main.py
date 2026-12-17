@@ -26,6 +26,14 @@ def write_entry_atomic(out_dir, line):
     behind for the grader; readers see either the old file or the new one.
     """
     os.makedirs(out_dir, exist_ok=True)
+    # The grader reads outputs as a different user than the program runs
+    # as, so the output directory must be traversable by any user.
+    # Best effort: /output may be owned by the grader, in which case it
+    # already has the permissions the grader wants.
+    try:
+        os.chmod(out_dir, 0o755)
+    except OSError:
+        pass
     path = os.path.join(out_dir, "entry.txt")
     fd, tmp_path = tempfile.mkstemp(dir=out_dir, prefix=".entry-", suffix=".tmp")
     try:
@@ -33,7 +41,13 @@ def write_entry_atomic(out_dir, line):
             f.write(line)
             f.flush()
             os.fsync(f.fileno())
+        # mkstemp creates the temp file mode 0600; without this the
+        # renamed entry.txt is unreadable by the grader's user and the
+        # run is rejected. Make it world-readable before the rename so
+        # entry.txt is never visible with restrictive permissions.
+        os.chmod(tmp_path, 0o644)
         os.replace(tmp_path, path)
+        os.chmod(path, 0o644)
     except BaseException:
         try:
             os.unlink(tmp_path)
